@@ -51,7 +51,7 @@ class GooseBlogTestCase(unittest.TestCase):
         self.assertIn("Arquitetura BGP Multihomed com Comunidades", html_art)
         self.assertIn("Protocolo de Segurança NOC Goose", html_art)
         self.assertIn("DIAGRAMA TOPOLÓGICO: POP BORDER MULTIHOMED", html_art)
-        self.assertIn("Checklist Operacional de Validação", html_art)
+        self.assertIn("Discussão Técnica &amp; Comentários", html_art)
 
     def test_03_api_article_and_lead_submission(self):
         """Valida o endpoint JSON do modal de artigo e o salvamento de leads no banco."""
@@ -168,6 +168,13 @@ class GooseBlogTestCase(unittest.TestCase):
         db.session.commit()
         sitemap_after = self.client.get("/sitemap.xml").data.decode("utf-8")
         self.assertNotIn("rascunho-interno-privado", sitemap_after)
+
+        # Verifica meta tag do Google Search Console na Home
+        res_home = self.client.get("/")
+        self.assertIn(
+            '<meta name="google-site-verification" content="rgIJ90N_8-WMwNQROVR_COqhqCfWdX9ZYZgY7k8wHxk" />',
+            res_home.data.decode("utf-8"),
+        )
 
         # Verifica canonical, OpenGraph e JSON-LD na página de artigo publicado
         res_art = self.client.get("/blog/arquitetura-bgp-multihomed-transito-ip")

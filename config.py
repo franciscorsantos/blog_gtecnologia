@@ -70,7 +70,10 @@ class Config:
     UPLOAD_FOLDER = os.path.join(BASE_DIR, "app", "static", "uploads")
     MAX_CONTENT_LENGTH = 16 * 1024 * 1024  # 16MB max upload
     SITE_URL = os.environ.get("SITE_URL", "").strip().rstrip("/")
-    GOOGLE_SITE_VERIFICATION = os.environ.get("GOOGLE_SITE_VERIFICATION", "").strip()
+    GOOGLE_SITE_VERIFICATION = os.environ.get(
+        "GOOGLE_SITE_VERIFICATION",
+        "rgIJ90N_8-WMwNQROVR_COqhqCfWdX9ZYZgY7k8wHxk",
+    ).strip()
 
 
 class TestConfig(Config):
