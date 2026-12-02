@@ -139,6 +139,48 @@ class GooseBlogTestCase(unittest.TestCase):
         dump = json.loads(res_exp.data)
         self.assertGreaterEqual(dump["articles_count"], 8)
 
+    def test_06_seo_robots_sitemap_and_structured_data(self):
+        """Valida /robots.txt, /sitemap.xml dinâmico, canonical, OpenGraph e JSON-LD."""
+        res_robots = self.client.get("/robots.txt")
+        self.assertEqual(res_robots.status_code, 200)
+        robots_body = res_robots.data.decode("utf-8")
+        self.assertIn("User-agent: *", robots_body)
+        self.assertIn("Allow: /", robots_body)
+        self.assertIn("Disallow: /cms/", robots_body)
+        self.assertIn("Sitemap:", robots_body)
+        self.assertIn("/sitemap.xml", robots_body)
+
+        res_sitemap = self.client.get("/sitemap.xml")
+        self.assertEqual(res_sitemap.status_code, 200)
+        self.assertIn("application/xml", res_sitemap.content_type)
+        sitemap_body = res_sitemap.data.decode("utf-8")
+        self.assertIn("<urlset", sitemap_body)
+        self.assertIn("/blog/arquitetura-bgp-multihomed-transito-ip", sitemap_body)
+
+        # Garante que rascunhos não entram no sitemap
+        draft_art = Article(
+            title="Rascunho Interno Privado",
+            slug="rascunho-interno-privado",
+            content_markdown="Conteúdo de rascunho.",
+            status="draft",
+        )
+        db.session.add(draft_art)
+        db.session.commit()
+        sitemap_after = self.client.get("/sitemap.xml").data.decode("utf-8")
+        self.assertNotIn("rascunho-interno-privado", sitemap_after)
+
+        # Verifica canonical, OpenGraph e JSON-LD na página de artigo publicado
+        res_art = self.client.get("/blog/arquitetura-bgp-multihomed-transito-ip")
+        html_art = res_art.data.decode("utf-8")
+        self.assertIn('rel="canonical"', html_art)
+        self.assertIn('property="og:type" content="article"', html_art)
+        self.assertIn('"@type": "BlogPosting"', html_art)
+        self.assertIn('name="robots" content="index, follow, max-image-preview:large"', html_art)
+
+        # Verifica noindex no login do CMS
+        res_login = self.client.get("/cms/login")
+        self.assertIn('name="robots" content="noindex, nofollow"', res_login.data.decode("utf-8"))
+
 
 if __name__ == "__main__":
     unittest.main()

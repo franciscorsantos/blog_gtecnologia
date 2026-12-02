@@ -1,6 +1,30 @@
 {% extends "base_public.html" %}
 
-{% block title %}G TECNOLOGIA — Telecomunicações, Redes Ópticas & ISPs{% endblock %}
+{% block title %}Goose Tecnologia — Telecomunicações, Redes Ópticas & ISPs{% endblock %}
+{% block canonical_url %}{{ site_base_url }}/{% endblock %}
+{% block og_url %}{{ site_base_url }}/{% endblock %}
+{% block og_title %}Goose Tecnologia — Telecomunicações, Redes Ópticas & ISPs{% endblock %}
+{% block twitter_title %}Goose Tecnologia — Telecomunicações, Redes Ópticas & ISPs{% endblock %}
+{% block structured_data %}
+<script type="application/ld+json">
+{{ {
+  "@context": "https://schema.org",
+  "@type": "Blog",
+  "name": "Blog Goose Tecnologia",
+  "url": site_base_url ~ "/",
+  "description": "Ensaios técnicos de engenharia telecom, arquitetura BGP, FTTH, TR-069 e gestão estratégica para provedores de internet (ISPs).",
+  "inLanguage": "pt-BR",
+  "publisher": {
+    "@type": "Organization",
+    "name": "Goose Tecnologia",
+    "logo": {
+      "@type": "ImageObject",
+      "url": site_base_url ~ url_for('static', filename='img/goose_logo_horizontal.png')
+    }
+  }
+} | tojson }}
+</script>
+{% endblock %}
 
 {% block content %}
 <!-- BARRA DE PROGRESSO DE LEITURA FIXA NO TOPO -->

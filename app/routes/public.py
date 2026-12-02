@@ -1,12 +1,91 @@
-from flask import Blueprint, render_template, jsonify, request, abort
-from flask_login import current_user
+from datetime import datetime, timezone
+from xml.sax.saxutils import escape as xml_escape
+from flask import Blueprint, render_template, jsonify, request, abort, Response, current_app
 from sqlalchemy import func
 from sqlalchemy.exc import OperationalError
-from app.extensions import db
+from app.extensions import db, current_user
 from app.models import Article, Category, Tag, Lead, Comment, AuditLog
 from app.utils.markdown_renderer import render_article_markdown
 
 public_bp = Blueprint("public", __name__)
+
+
+def _get_site_base_url() -> str:
+    configured = (current_app.config.get("SITE_URL") or "").strip().rstrip("/")
+    if configured:
+        return configured
+    base_url = request.url_root.rstrip("/")
+    if base_url.startswith("http://") and (
+        request.headers.get("X-Forwarded-Proto") == "https"
+        or "pythonanywhere.com" in (request.host or "")
+    ):
+        base_url = "https://" + base_url[len("http://"):]
+    return base_url
+
+
+@public_bp.route("/robots.txt")
+def robots_txt():
+    base_url = _get_site_base_url()
+    lines = [
+        "User-agent: *",
+        "Allow: /",
+        "Disallow: /cms",
+        "Disallow: /cms/",
+        "Disallow: /api/",
+        "",
+        f"Sitemap: {base_url}/sitemap.xml",
+        "",
+    ]
+    return Response("\n".join(lines), mimetype="text/plain; charset=utf-8")
+
+
+@public_bp.route("/sitemap.xml")
+def sitemap_xml():
+    base_url = _get_site_base_url()
+    published_articles = (
+        Article.query.filter_by(status="published")
+        .order_by(Article.updated_at.desc(), Article.published_at.desc())
+        .all()
+    )
+
+    today_iso = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    latest_mod = today_iso
+    if published_articles:
+        dt = published_articles[0].updated_at or published_articles[0].published_at
+        if dt:
+            latest_mod = dt.strftime("%Y-%m-%d")
+
+    url_entries = [
+        (
+            "  <url>\n"
+            f"    <loc>{xml_escape(base_url)}/</loc>\n"
+            f"    <lastmod>{latest_mod}</lastmod>\n"
+            "    <changefreq>daily</changefreq>\n"
+            "    <priority>1.0</priority>\n"
+            "  </url>"
+        )
+    ]
+
+    for art in published_articles:
+        art_dt = art.updated_at or art.published_at or art.created_at
+        lastmod = art_dt.strftime("%Y-%m-%d") if art_dt else today_iso
+        loc = f"{base_url}/blog/{art.slug}"
+        url_entries.append(
+            "  <url>\n"
+            f"    <loc>{xml_escape(loc)}</loc>\n"
+            f"    <lastmod>{lastmod}</lastmod>\n"
+            "    <changefreq>weekly</changefreq>\n"
+            "    <priority>0.8</priority>\n"
+            "  </url>"
+        )
+
+    xml_body = (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        + "\n".join(url_entries)
+        + "\n</urlset>\n"
+    )
+    return Response(xml_body, mimetype="application/xml; charset=utf-8")
 
 
 @public_bp.route("/")

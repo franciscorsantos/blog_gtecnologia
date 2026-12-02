@@ -1,7 +1,73 @@
 {% extends "base_public.html" %}
 
+{% set seo_desc = article.meta_description or article.summary or article.subtitle or article.title %}
+{% set raw_cover = article.cover_image_url or '' %}
+{% if raw_cover.startswith('http://') or raw_cover.startswith('https://') %}
+  {% set seo_image = raw_cover %}
+{% elif raw_cover %}
+  {% set seo_image = site_base_url ~ (raw_cover if raw_cover.startswith('/') else '/' ~ raw_cover) %}
+{% else %}
+  {% set seo_image = site_base_url ~ url_for('static', filename='img/goose_logo_horizontal.png') %}
+{% endif %}
+{% set article_canonical = site_base_url ~ url_for('public.article_detail', slug=article.slug) %}
+
 {% block title %}{{ article.title }} — Goose Tecnologia{% endblock %}
-{% block meta_description %}{{ article.meta_description or article.summary or article.subtitle }}{% endblock %}
+{% block meta_description %}{{ seo_desc }}{% endblock %}
+{% block meta_robots %}{% if article.status == 'published' %}index, follow, max-image-preview:large{% else %}noindex, nofollow{% endif %}{% endblock %}
+{% block canonical_url %}{{ article_canonical }}{% endblock %}
+{% block og_type %}article{% endblock %}
+{% block og_title %}{{ article.title }} — Goose Tecnologia{% endblock %}
+{% block og_description %}{{ seo_desc }}{% endblock %}
+{% block og_url %}{{ article_canonical }}{% endblock %}
+{% block og_image %}{{ seo_image }}{% endblock %}
+{% block twitter_title %}{{ article.title }} — Goose Tecnologia{% endblock %}
+{% block twitter_description %}{{ seo_desc }}{% endblock %}
+{% block twitter_image %}{{ seo_image }}{% endblock %}
+{% block extra_head %}
+  {% if article.published_at %}
+  <meta property="article:published_time" content="{{ article.published_at.strftime('%Y-%m-%dT%H:%M:%SZ') }}" />
+  {% endif %}
+  {% if article.updated_at %}
+  <meta property="article:modified_time" content="{{ article.updated_at.strftime('%Y-%m-%dT%H:%M:%SZ') }}" />
+  {% endif %}
+  {% if article.category %}
+  <meta property="article:section" content="{{ article.category.name }}" />
+  {% endif %}
+  {% for tag in article.tags %}
+  <meta property="article:tag" content="{{ tag.name }}" />
+  {% endfor %}
+{% endblock %}
+{% block structured_data %}
+<script type="application/ld+json">
+{{ {
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": article.title,
+  "description": seo_desc,
+  "image": [seo_image],
+  "inLanguage": "pt-BR",
+  "mainEntityOfPage": {
+    "@type": "WebPage",
+    "@id": article_canonical
+  },
+  "datePublished": (article.published_at.strftime('%Y-%m-%dT%H:%M:%SZ') if article.published_at else ''),
+  "dateModified": ((article.updated_at or article.published_at).strftime('%Y-%m-%dT%H:%M:%SZ') if (article.updated_at or article.published_at) else ''),
+  "author": {
+    "@type": "Person",
+    "name": (article.author.display_name if (article.author and article.author_key != 'duo') else (article.author_display or 'Francisco & Wandeson'))
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "Goose Tecnologia",
+    "logo": {
+      "@type": "ImageObject",
+      "url": site_base_url ~ url_for('static', filename='img/goose_logo_horizontal.png')
+    }
+  },
+  "keywords": (article.tags | map(attribute='name') | list | join(', '))
+} | tojson }}
+</script>
+{% endblock %}
 {% block body_classes %}bg-[#0B1326] font-sans antialiased text-[#E2E8F0] min-h-screen flex flex-col{% endblock %}
 
 {% block content %}

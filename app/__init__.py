@@ -1,6 +1,6 @@
 import os
 import sqlite3
-from flask import Flask
+from flask import Flask, request
 from sqlalchemy import event
 from sqlalchemy.engine import Engine
 from config import Config
@@ -39,6 +39,23 @@ def create_app(config_class=Config) -> Flask:
     app.register_blueprint(public_bp)
     app.register_blueprint(auth_bp)
     app.register_blueprint(cms_bp)
+
+    @app.context_processor
+    def inject_seo_globals():
+        configured_url = (app.config.get("SITE_URL") or "").strip().rstrip("/")
+        if configured_url:
+            base_url = configured_url
+        else:
+            base_url = request.url_root.rstrip("/")
+            if base_url.startswith("http://") and (
+                request.headers.get("X-Forwarded-Proto") == "https"
+                or "pythonanywhere.com" in (request.host or "")
+            ):
+                base_url = "https://" + base_url[len("http://"):]
+        return {
+            "site_base_url": base_url,
+            "google_site_verification": app.config.get("GOOGLE_SITE_VERIFICATION", ""),
+        }
 
     with app.app_context():
         from app import models  # noqa: F401
